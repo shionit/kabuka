@@ -62,6 +62,19 @@ New market support is added by:
 - Unit tests must not require network access — use `httptest.NewServer` for HTTP-dependent code
 - Integration tests (build tag `integration`) are excluded from the coverage requirement
 
+## Workflow Rules
+
+### Issue-first
+When an investigation reveals that a fix is needed, do not open a fix PR right away:
+1. File an Issue first (symptom, reproduction steps, root cause, expected behaviour, related CI run URL)
+2. Only after the Issue number exists, create a branch and implement the fix
+3. Start the PR body with `Fixes #<issue>`
+
+Exceptions: dependency updates, trivial fixes (typos etc.), or when an Issue already exists.
+
+### Approval before outward-facing actions
+Get the user's explicit approval before any action visible outside the local machine — creating Issues or PRs, pushing, commenting, merging. Investigating, editing files, running tests and committing locally do not need approval. If the user's message looks cut off, ask for the rest instead of guessing the intent.
+
 ## Gotchas
 
 - **CSS selector fragility**: All fetchers (`fetcher/jp/`, `fetcher/us/`) hardcode deep CSS selectors against Yahoo Finance's DOM. When fetching silently breaks, inspect `selectorCurrentPrice` and `selectorMarketNameSingle` against the current live page first — Yahoo Finance HTML changes will cascade to all fetchers at once.
