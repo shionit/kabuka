@@ -127,8 +127,16 @@ func findProductLinkFromSearchResults(res *http.Response, symbol string, expecte
 			return
 		}
 
-		if href == expectedPrefix+symbol {
-			productURL = href
+		// Yahoo! Finance renders relative hrefs (e.g. "/quote/3994.T"),
+		// so resolve them against the search page URL before comparing.
+		// The exact match against expectedPrefix+symbol keeps the
+		// followed URL pinned to the expected scheme and host.
+		resolved, err := res.Request.URL.Parse(href)
+		if err != nil {
+			return
+		}
+		if resolved.String() == expectedPrefix+symbol {
+			productURL = resolved.String()
 			return
 		}
 	})
