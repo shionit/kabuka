@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -141,6 +142,24 @@ func TestFindProductLinkFromSearchResults(t *testing.T) {
 			want:   "https://finance.yahoo.co.jp/quote/3994.T",
 		},
 		{
+			name:   "relative link is resolved against the search page URL",
+			symbol: "3994.T",
+			html:   `<html><body><a href="/quote/3994.T/chart">chart</a><a href="/quote/3994.T">MoneyForward</a></body></html>`,
+			want:   "https://finance.yahoo.co.jp/quote/3994.T",
+		},
+		{
+			name:    "protocol-relative link to another host does not match",
+			symbol:  "3994.T",
+			html:    `<html><body><a href="//evil.example.com/quote/3994.T">x</a></body></html>`,
+			wantErr: true,
+		},
+		{
+			name:    "absolute link to another host does not match",
+			symbol:  "3994.T",
+			html:    `<html><body><a href="https://evil.example.com/quote/3994.T">x</a></body></html>`,
+			wantErr: true,
+		},
+		{
 			name:    "link for different symbol does not match",
 			symbol:  "3994.T",
 			html:    `<html><body><a href="https://finance.yahoo.co.jp/quote/7203.T">Toyota</a></body></html>`,
@@ -155,8 +174,13 @@ func TestFindProductLinkFromSearchResults(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			searchURL, err := url.Parse("https://finance.yahoo.co.jp/search/?query=" + tt.symbol)
+			if err != nil {
+				t.Fatalf("url.Parse() error = %v", err)
+			}
 			res := &http.Response{
-				Body: io.NopCloser(strings.NewReader(tt.html)),
+				Body:    io.NopCloser(strings.NewReader(tt.html)),
+				Request: &http.Request{URL: searchURL},
 			}
 			got, err := findProductLinkFromSearchResults(res, tt.symbol, "https://finance.yahoo.co.jp/quote/")
 			if (err != nil) != tt.wantErr {
@@ -173,7 +197,6 @@ func TestFindProductLinkFromSearchResults(t *testing.T) {
 func TestKabuka_fetch_searchResultsPage(t *testing.T) {
 	symbol := "3994.T"
 
-	var srvURL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/quote/"+symbol {
 			if _, err := fmt.Fprint(w, jpStockHTML("東証PRM", "4208")); err != nil {
@@ -181,13 +204,13 @@ func TestKabuka_fetch_searchResultsPage(t *testing.T) {
 			}
 		} else {
 			// Return search results HTML with a link — no redirect so isSearchResultsPage returns true
-			if _, err := fmt.Fprintf(w, `<html><body><a href="%s/quote/%s">stock</a></body></html>`, srvURL, symbol); err != nil {
+			// Relative href, as Yahoo! Finance currently renders it
+			if _, err := fmt.Fprintf(w, `<html><body><a href="/quote/%s">stock</a></body></html>`, symbol); err != nil {
 				t.Errorf("failed to write response: %v", err)
 			}
 		}
 	}))
 	defer srv.Close()
-	srvURL = srv.URL
 
 	k := &Kabuka{
 		Option:       Option{Symbol: symbol},
