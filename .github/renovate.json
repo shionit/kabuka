@@ -15,6 +15,7 @@
   "prConcurrentLimit": 5,
   "prHourlyLimit": 2,
   "rebaseWhen": "behind-base-branch",
+  "automergeStrategy": "squash",
   "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "3 days",
   "vulnerabilityAlerts": {
@@ -49,6 +50,17 @@
         "indirect"
       ],
       "groupName": "Go indirect dependencies",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Automerge minor updates of dev-only images (.devcontainer). Patch and digest are covered above.",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
       "automerge": true,
       "automergeType": "pr"
     },
